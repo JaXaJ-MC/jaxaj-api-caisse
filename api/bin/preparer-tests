@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 APP_ENV=test php bin/console lexik:jwt:generate-keypair --skip-if-exists -q
 dropdb --if-exists caisse_test
 createdb caisse_test
-# L'annuaire (organisations des chapitres) vient de jaxaj-membres, dont le dépôt est à côté.
-MEMBRES=${MEMBRES:-../../jaxaj-membres}
+# L'annuaire (organisations des chapitres) vient de jaxaj-api-membres, dont le dépôt est à côté.
+MEMBRES=${MEMBRES:-../../jaxaj-api-membres}
 for f in "$MEMBRES/sql/01_schema.sql" "$MEMBRES/sql/02_reference.sql" ../sql/01_schema.sql ../sql/02_reference.sql; do
   psql -X -q -v ON_ERROR_STOP=1 -d caisse_test -f "$f" >/dev/null
 done

@@ -1,10 +1,10 @@
-# Instructions du dépôt jaxaj-caisse
+# Instructions du dépôt jaxaj-api-caisse
 
 Complètent les instructions globales (français avec accents, un paragraphe sur une seule ligne). Le README décrit l'application pour un humain ; ce fichier dit ce qu'il faut savoir pour reprendre le travail.
 
 ## Rôle dans l'ensemble
 
-Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'écran est dans `../jaxaj-gestion` (`src/pages/Caisse.tsx`, `src/pages/caisse/*`, `src/pages/TableauDeBordCaisse.tsx`, `src/composants/DialogueComptage.tsx`, `src/api/caisse.ts`). Vue d'ensemble de tout l'outil : `../infra-dedibox/README.md`.
+Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'écran est dans `../jaxaj-web-gestion` (`src/pages/Caisse.tsx`, `src/pages/caisse/*`, `src/pages/TableauDeBordCaisse.tsx`, `src/composants/DialogueComptage.tsx`, `src/api/caisse.ts`). Vue d'ensemble de tout l'outil : `../jaxaj-infra/README.md`.
 
 ## Décisions prises avec l'utilisateur (ne pas remettre en cause sans lui)
 
@@ -22,22 +22,22 @@ Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'�
 ## Architecture
 
 - Schéma SQL `caisse` : `coupure` (référence), `caisse` (une ligne par ouverture, `fermee_le` vide tant qu'elle est ouverte), `comptage` (un à l'ouverture, un à la fermeture, `detail` jsonb `{"2000": 3}`, `total` recalculé par le serveur), `credit_autorisation` (décision `defaut|demande|autorise|refuse`, `seuil_rappel`), `note_ligne` (`consommation|reglement`, `annulee_le`).
-- Les chapitres sont `annuaire.organisation` où `genre = 'association_jaxaj'`. L'éligibilité au crédit se lit dans les vues `annuaire.membre_credit` et `annuaire.fiche_credit` de `jaxaj-membres` (le rôle PostgreSQL `caisse` n'a pas accès aux tables personnelles).
+- Les chapitres sont `annuaire.organisation` où `genre = 'association_jaxaj'`. L'éligibilité au crédit se lit dans les vues `annuaire.membre_credit` et `annuaire.fiche_credit` de `jaxaj-api-membres` (le rôle PostgreSQL `caisse` n'a pas accès aux tables personnelles).
 - `Security/Utilisateur` reconstruit l'utilisateur depuis le JWT (`chapitres($role)` : null = tous, liste sinon ; `admin` emporte `tenir`). `Service/Comptage` valide et totalise ; `Service/Notes` calcule soldes et statuts.
 - Ordre des clés de `detail` : jsonb les réordonne, ne pas s'y fier dans les tests (`assertEquals`).
 
 ## Pièges
 
 - **Migrations rejouables** : la CI applique `sql/migrations/*.sql` sur une base déjà créée par `01_schema.sql` ; une migration sans `if not exists` fait échouer la vérification (et donc le déploiement).
-- Les tests se connectent à `caisse_test` : `.env.test.local` pointe sur la base `caisse` et Doctrine ajoute le suffixe `_test`. `bin/preparer-tests` recrée la base avec le schéma de `../jaxaj-membres` (les vues de crédit doivent y être).
+- Les tests se connectent à `caisse_test` : `.env.test.local` pointe sur la base `caisse` et Doctrine ajoute le suffixe `_test`. `bin/preparer-tests` recrée la base avec le schéma de `../jaxaj-api-membres` (les vues de crédit doivent y être).
 - Dans une même transaction de test, `now()` est identique : l'ordre « dernier comptage » se départage par `fait_le desc, id desc`.
 - Verrou consultatif (`pg_advisory_xact_lock`) autour de l'ajout d'une ligne de note, pour que deux règlements simultanés ne dépassent pas la note.
-- Déploiement : si la caisse lit une nouvelle vue de `jaxaj-membres`, déployer membres, puis relancer l'étape 50 du serveur (droits), puis la caisse, puis l'interface (API avant interface).
+- Déploiement : si la caisse lit une nouvelle vue de `jaxaj-api-membres`, déployer membres, puis relancer l'étape 50 du serveur (droits), puis la caisse, puis l'interface (API avant interface).
 - Les droits sont dans le jeton : après un changement, se reconnecter.
 
 ## Local
 
-Base `jaxaj_dev` (Postgres.app, port 54329, rôle `test`, binaires `/Applications/Postgres.app/Contents/Versions/15/bin`). Appliquer `sql/01_schema.sql` + `02_reference.sql` (ou les migrations) puis `cd api && APP_ENV=dev php -S 127.0.0.1:8003 -t public` avec `.env.local` : `DATABASE_URL="postgresql://test@127.0.0.1:54329/jaxaj_dev?serverVersion=15&charset=utf8"`. Le proxy Vite de `jaxaj-gestion` relaie `/caisse/api` vers 8003. Compte de test : `essai@jaxaj.local` (droit `caisse:admin` posé dans `compte.attribution`). Personnes de test (préfixe « Test ») et caisse d'hier ajoutées à la main dans `jaxaj_dev`.
+Base `jaxaj_dev` (Postgres.app, port 54329, rôle `test`, binaires `/Applications/Postgres.app/Contents/Versions/15/bin`). Appliquer `sql/01_schema.sql` + `02_reference.sql` (ou les migrations) puis `cd api && APP_ENV=dev php -S 127.0.0.1:8003 -t public` avec `.env.local` : `DATABASE_URL="postgresql://test@127.0.0.1:54329/jaxaj_dev?serverVersion=15&charset=utf8"`. Le proxy Vite de `jaxaj-web-gestion` relaie `/caisse/api` vers 8003. Compte de test : `essai@jaxaj.local` (droit `caisse:admin` posé dans `compte.attribution`). Personnes de test (préfixe « Test ») et caisse d'hier ajoutées à la main dans `jaxaj_dev`.
 
 ## Travail avec l'utilisateur
 

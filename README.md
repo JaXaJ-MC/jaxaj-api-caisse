@@ -1,8 +1,8 @@
 # Caisse JaXaJ MC
 
-La caisse des soirées du club : **ouvrir** la caisse en début de soirée (comptage des espèces), tenir les **notes à crédit** pendant la soirée, **fermer** la caisse en fin de soirée (nouveau comptage), puis suivre le tout dans des **tableaux de bord** par chapitre et globaux. Pensée pour le téléphone (ou la tablette) : l'écran est dans `jaxaj-gestion`, sous `/caisse`.
+La caisse des soirées du club : **ouvrir** la caisse en début de soirée (comptage des espèces), tenir les **notes à crédit** pendant la soirée, **fermer** la caisse en fin de soirée (nouveau comptage), puis suivre le tout dans des **tableaux de bord** par chapitre et globaux. Pensée pour le téléphone (ou la tablette) : l'écran est dans `jaxaj-web-gestion`, sous `/caisse`.
 
-Cette application est l'une de celles de l'outil de gestion JaXaJ MC (comptes, membres, événements, caisse, interface, calendrier). Elle n'a ni comptes ni mots de passe à elle : elle accepte les jetons de `jaxaj-comptes` et lit l'annuaire de `jaxaj-membres` (les chapitres, les personnes, leur niveau d'adhésion). Symfony 7.4 LTS, PHP 8.4, PostgreSQL (schéma `caisse`, à côté de l'annuaire).
+Cette application est l'une de celles de l'outil de gestion JaXaJ MC (comptes, membres, événements, caisse, interface, calendrier). Elle n'a ni comptes ni mots de passe à elle : elle accepte les jetons de `jaxaj-api-comptes` et lit l'annuaire de `jaxaj-api-membres` (les chapitres, les personnes, leur niveau d'adhésion). Symfony 7.4 LTS, PHP 8.4, PostgreSQL (schéma `caisse`, à côté de l'annuaire).
 
 ## Principes
 
@@ -55,7 +55,7 @@ Pendant qu'une caisse est ouverte, certaines personnes consomment à crédit. Un
 
 `/caisse/tableau-de-bord`, par année : recettes, moyenne et meilleure soirée, caisses encore ouvertes, au total et par chapitre, et par mois. Côté notes : dû aujourd'hui, consommé et réglé sur la période, évolution de la dette fin de mois, plus grosses notes avec leur ancienneté.
 
-## Droits (dans le jeton de `jaxaj-comptes`)
+## Droits (dans le jeton de `jaxaj-api-comptes`)
 
 | Droit | Permet |
 |---|---|
@@ -68,8 +68,8 @@ Sans chapitre (UUID de l'organisation), le droit vaut pour tous les chapitres. L
 
 - **Billets et pièces** : table `caisse.coupure` (`sql/02_reference.sql`), valeurs en centimes.
 - **Seuil de rappel (45 €) et plafond (50 €)** : constantes de `api/src/Service/Notes.php`. Le seuil se personnalise par personne depuis l'écran des notes.
-- **Règle par défaut du crédit** : suiveur, observateur ou full patch, définie dans la vue `annuaire.membre_credit` de `jaxaj-membres`. La complétude d'une fiche est celle de l'écran des membres (vue `annuaire.fiche_credit`, qui répète le fragment SQL de `Completude.php` ; un test de `jaxaj-membres` vérifie qu'il reste identique).
-- **Base** : `DATABASE_URL` (rôle `caisse`, qui ne lit de l'annuaire que le nom et les couleurs des chapitres et les deux vues ci-dessus), `JWT_PUBLIC_KEY` (clé publique de `jaxaj-comptes`). Les secrets de production sont posés par `infra-dedibox`, jamais dans ce dépôt.
+- **Règle par défaut du crédit** : suiveur, observateur ou full patch, définie dans la vue `annuaire.membre_credit` de `jaxaj-api-membres`. La complétude d'une fiche est celle de l'écran des membres (vue `annuaire.fiche_credit`, qui répète le fragment SQL de `Completude.php` ; un test de `jaxaj-api-membres` vérifie qu'il reste identique).
+- **Base** : `DATABASE_URL` (rôle `caisse`, qui ne lit de l'annuaire que le nom et les couleurs des chapitres et les deux vues ci-dessus), `JWT_PUBLIC_KEY` (clé publique de `jaxaj-api-comptes`). Les secrets de production sont posés par `jaxaj-infra`, jamais dans ce dépôt.
 
 ## API
 
@@ -94,6 +94,6 @@ Toutes les routes sont sous `/api` et demandent un jeton. En production : `https
 
 - `sql/01_schema.sql`, `sql/02_reference.sql` : le schéma `caisse` et les coupures ; `sql/migrations/` : évolutions d'une base existante. **Une migration doit être rejouable** (`if not exists`…) : la CI les rejoue sur une base déjà créée par le schéma.
 - `api/` : l'API (contrôleurs `CaissesController`, `NotesController`, `TableauDeBordController` ; services `Comptage`, `Notes`).
-- Tests : `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres bin/preparer-tests` (crée `caisse_test` avec l'annuaire de `../../jaxaj-membres`, puis ce schéma), puis `php bin/phpunit`.
+- Tests : `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres bin/preparer-tests` (crée `caisse_test` avec l'annuaire de `../../jaxaj-api-membres`, puis ce schéma), puis `php bin/phpunit`.
 - Local : voir `.claude/CLAUDE.md` (base `jaxaj_dev`, port 8003).
-- Déploiement : une poussée sur `main` lance les tests sur GitHub, puis `jaxaj-deployer caisse` sur la Dédibox (voir `infra-dedibox`). Si la caisse lit une nouvelle vue de `jaxaj-membres`, il faut déployer `jaxaj-membres` d'abord, puis rejouer l'étape 50 du serveur (les droits), puis déployer la caisse.
+- Déploiement : une poussée sur `main` lance les tests sur GitHub, puis `jaxaj-deployer caisse` sur la Dédibox (voir `jaxaj-infra`). Si la caisse lit une nouvelle vue de `jaxaj-api-membres`, il faut déployer `jaxaj-api-membres` d'abord, puis rejouer l'étape 50 du serveur (les droits), puis déployer la caisse.

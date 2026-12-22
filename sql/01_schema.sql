@@ -2,7 +2,7 @@
 --
 -- Une caisse est ouverte par un chapitre au début d'une soirée (comptage des espèces) et fermée en fin de
 -- soirée (nouveau comptage), éventuellement le lendemain matin et par quelqu'un d'autre. Les chapitres sont
--- des organisations de l'annuaire (jaxaj-membres) ; cette application ne fait que les lire.
+-- des organisations de l'annuaire (jaxaj-api-membres) ; cette application ne fait que les lire.
 -- Montants en centimes (entiers), jamais en décimaux.
 
 create schema caisse;
