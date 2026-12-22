@@ -29,6 +29,17 @@ Quatre écrans, chacun à son adresse. L'état de la caisse vient du serveur, pa
 3. `/caisse/{chapitre}/soiree` — l'écran de la soirée : les notes du chapitre, avec sur chaque ligne **+1 €**, **+2,50 €** et **Payer** (en totalité ou en partie). Rouge au-dessus du seuil de rappel de la personne, jaune à partir de 80 % de ce seuil. Un bouton « Clôturer », avec confirmation, mène au comptage de fin.
 4. `/caisse/{chapitre}/cloture` — comptage de fin, parti du fonds d'ouverture (on ajuste avec + et −), avec le poids des notes ; une confirmation est demandée si la soirée n'a rien rapporté. Puis retour à l'écran 1.
 
+```mermaid
+flowchart TD
+    A["Accueil du chapitre<br>/caisse/chapitre"] -->|aucune caisse ouverte| B["Ouverture<br>comptage du fonds de caisse"]
+    B -->|caisse ouverte| C["Soirée<br>notes : +1 €, +2,50 €, Payer"]
+    A -->|caisse déjà ouverte : Reprendre| C
+    C -->|Clôturer, après confirmation| D["Clôture<br>comptage de fin"]
+    D -->|caisse fermée| A
+    A -.->|administration| E["Tableau de bord"]
+    A -.->|administration| F["Caisses supplémentaires"]
+```
+
 Une personne qui ne tient qu'un chapitre arrive directement à l'écran 1. Qui en tient plusieurs voit d'abord la liste de ses chapitres (avec les dernières soirées).
 
 ### Notes à crédit
