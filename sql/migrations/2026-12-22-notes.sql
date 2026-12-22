@@ -1,4 +1,4 @@
--- Notes à crédit : autorisations et lignes. Voir la fin de 01_schema.sql.
+-- Notes à crédit : autorisations et lignes. Voir la fin de 01_schema.sql. Rejouable.
 
 -- ------------------------------------------------------------------ notes (consommation à crédit)
 -- Une note par personne et par chapitre : les consommations prises à crédit pendant qu'une caisse est ouverte, moins
@@ -8,7 +8,7 @@
 -- Qui peut consommer à crédit dans un chapitre. Par défaut : les membres du chapitre de suiveur à full patch, à fiche
 -- complète (règle lue dans l'annuaire). Cette table sert aux autres (validés par l'administration), aux refus, et au
 -- seuil de rappel personnalisé (20 € pour untel).
-create table caisse.credit_autorisation (
+create table if not exists caisse.credit_autorisation (
   id           uuid primary key default gen_random_uuid(),
   chapitre_id  uuid not null references annuaire.organisation (id),
   personne_id  uuid not null references annuaire.entite (id),
@@ -21,7 +21,7 @@ create table caisse.credit_autorisation (
   unique (chapitre_id, personne_id)
 );
 
-create table caisse.note_ligne (
+create table if not exists caisse.note_ligne (
   id          uuid primary key default gen_random_uuid(),
   chapitre_id uuid not null references annuaire.organisation (id),
   personne_id uuid not null references annuaire.entite (id),
@@ -34,5 +34,5 @@ create table caisse.note_ligne (
   annulee_le  timestamptz,
   annulee_par text
 );
-create index note_ligne_personne on caisse.note_ligne (chapitre_id, personne_id, fait_le);
-create index note_ligne_caisse on caisse.note_ligne (caisse_id);
+create index if not exists note_ligne_personne on caisse.note_ligne (chapitre_id, personne_id, fait_le);
+create index if not exists note_ligne_caisse on caisse.note_ligne (caisse_id);
