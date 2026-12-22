@@ -55,6 +55,10 @@ final class CaissesController extends AbstractController
             $c['ouvertes'] = array_map($this->mettreEnForme(...), $this->base->fetchAllAssociative(
                 self::SELECT.' where c.chapitre_id = :c and c.fermee_le is null order by c.speciale, c.ouverte_le', ['c' => $c['id']]));
             $c['ouvertes'] = $this->avecComptages($c['ouvertes']);
+            // Le dernier comptage du chapitre : l'écran s'en sert pour proposer les billets et pièces qu'on y avait.
+            $dernier = $this->base->fetchOne('select co.detail from caisse.comptage co join caisse.caisse k on k.id = co.caisse_id
+                where k.chapitre_id = :c order by co.fait_le desc, k.id desc limit 1', ['c' => $c['id']]);
+            $c['dernierDetail'] = $dernier === false ? null : (json_decode($dernier, true) ?: new \stdClass());
             $c['peutOuvrirSpeciale'] = $this->moi()->peut('admin', $c['id']);
         }
         unset($c);

@@ -112,12 +112,13 @@ class ApiCaisseTest extends WebTestCase
 
         $admin = $this->jeton(['caisse:admin:'.$bearn], 'admin@example.org');
         $this->assertSame(422, $this->appel('POST', '/api/caisses', $admin, ['chapitre' => $bearn, 'speciale' => true, 'detail' => []])[0], 'une caisse spéciale a un nom');
+        $this->assertSame(201, $this->appel('POST', '/api/caisses', $admin, ['chapitre' => $bearn, 'speciale' => true, 'nom' => 'Entrée', 'detail' => []])[0]);
         [$code, $bar] = $this->appel('POST', '/api/caisses', $admin, ['chapitre' => $bearn, 'speciale' => true, 'nom' => 'Bar', 'detail' => ['500' => 4]]);
         $this->assertSame(201, $code, 'malgré la caisse normale déjà ouverte');
         $this->assertSame('Bar', $bar['nom']);
-        $this->assertSame(201, $this->appel('POST', '/api/caisses', $admin, ['chapitre' => $bearn, 'speciale' => true, 'nom' => 'Entrée', 'detail' => []])[0]);
 
         [, $chapitres] = $this->appel('GET', '/api/chapitres', $admin);
+        $this->assertSame(['500' => 4], $chapitres[0]['dernierDetail'], 'le dernier comptage du chapitre');
         $this->assertCount(3, $chapitres[0]['ouvertes']);
         $this->assertTrue($chapitres[0]['peutOuvrirSpeciale']);
         [, $chapitres] = $this->appel('GET', '/api/chapitres', $tenir);
