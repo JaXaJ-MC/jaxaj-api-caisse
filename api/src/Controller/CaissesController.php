@@ -59,6 +59,10 @@ final class CaissesController extends AbstractController
             $dernier = $this->base->fetchOne('select co.detail from caisse.comptage co join caisse.caisse k on k.id = co.caisse_id
                 where k.chapitre_id = :c order by co.fait_le desc, k.id desc limit 1', ['c' => $c['id']]);
             $c['dernierDetail'] = $dernier === false ? null : (json_decode($dernier, true) ?: new \stdClass());
+            // La dernière fermeture de la caisse normale : ce qu'on doit retrouver à l'ouverture suivante.
+            $f = $this->base->fetchAssociative("select co.total, co.detail, co.fait_le as le, c.id as \"caisseId\" from caisse.comptage co join caisse.caisse c on c.id = co.caisse_id
+                where c.chapitre_id = :c and not c.speciale and co.moment = 'fermeture' order by co.fait_le desc, c.id desc limit 1", ['c' => $c['id']]);
+            $c['derniereFermeture'] = $f ? ['total' => (int) $f['total'], 'detail' => json_decode($f['detail'], true) ?: new \stdClass(), 'le' => $f['le'], 'caisseId' => $f['caisseId']] : null;
             // Ce que les notes pèsent dans ce chapitre : le total dû et le nombre de personnes qui doivent quelque chose.
             $c['notesEnCours'] = array_map('intval', $this->base->fetchAssociative(
                 "select coalesce(sum(solde), 0) as total, count(*) as personnes from (

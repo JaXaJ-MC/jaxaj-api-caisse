@@ -16,6 +16,17 @@ Symfony 7.4 LTS, PHP 8.4, PostgreSQL (schéma `caisse`, à côté de l'annuaire 
 - Comptage : combien de chaque billet ou pièce (`{"2000": 3, "50": 12}`, clés en centimes). Le serveur recalcule le total, jamais le client. Montants en centimes entiers.
 - Recettes d'une soirée = fonds de fermeture − fonds d'ouverture, sur les caisses fermées (dépenses non déduites pour l'instant).
 
+## Parcours (écran dans `jaxaj-gestion`)
+
+Quatre écrans, chacun à son adresse ; l'état de la caisse vient du serveur, pas du chemin suivi (on reprend là où on en est après un rechargement).
+
+1. `/caisse/{chapitre}` : dernière fermeture (ce qu'on doit retrouver en caisse), notes en cours, bouton d'ouverture ou « Reprendre la soirée » ; après une fermeture, le résultat de la soirée.
+2. `/caisse/{chapitre}/ouverture` : comptage, qui part des coupures de la dernière fermeture et affiche l'écart en direct.
+3. `/caisse/{chapitre}/soiree` : les notes, rouge au-dessus du seuil de rappel, jaune à partir de 80 % du seuil ; sur chaque ligne +1 €, +2,50 € et Payer ; bouton « Clôturer ».
+4. `/caisse/{chapitre}/cloture` : comptage de fin (parti du fonds d'ouverture), avec le poids des notes ; puis retour à l'écran 1.
+
+Une personne qui ne tient qu'une caisse arrive directement à l'écran 1 de son chapitre ; l'administration voit d'abord la liste des chapitres (caisses supplémentaires, tableau de bord).
+
 ## Notes à crédit
 
 Pendant qu'une caisse est ouverte, certaines personnes consomment à crédit. Une note par personne **et par chapitre** (l'argent dû revient à la caisse du chapitre) : le solde est la somme des consommations moins les règlements non annulés, jamais stocké.

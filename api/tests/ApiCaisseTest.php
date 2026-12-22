@@ -119,6 +119,7 @@ class ApiCaisseTest extends WebTestCase
 
         [, $chapitres] = $this->appel('GET', '/api/chapitres', $admin);
         $this->assertSame(['500' => 4], $chapitres[0]['dernierDetail'], 'le dernier comptage du chapitre');
+        $this->assertNull($chapitres[0]['derniereFermeture'], 'aucune caisse fermée pour l\'instant');
         $this->assertCount(3, $chapitres[0]['ouvertes']);
         $this->assertTrue($chapitres[0]['peutOuvrirSpeciale']);
         [, $chapitres] = $this->appel('GET', '/api/chapitres', $tenir);
@@ -177,5 +178,18 @@ class ApiCaisseTest extends WebTestCase
         [$code, $corrigee] = $this->appel('PUT', "/api/caisses/$id/comptages/fermeture", $admin, ['detail' => ['100' => 300]]);
         $this->assertSame(200, $code);
         $this->assertSame(30000, $corrigee['fermeture']['total']);
+    }
+
+    public function testLaDerniereFermetureEstProposeeALOuvertureSuivante(): void
+    {
+        $bearn = $this->chapitre('JaXaJ MC Béarn');
+        $h = $this->jeton(['caisse:tenir:'.$bearn]);
+        [, $c] = $this->appel('POST', '/api/caisses', $h, ['chapitre' => $bearn, 'detail' => ['2000' => 2]]);
+        $this->appel('POST', '/api/caisses/'.$c['id'].'/fermeture', $h, ['detail' => ['2000' => 3, '100' => 5]]);
+        [, $chapitres] = $this->appel('GET', '/api/chapitres', $h);
+        $f = $chapitres[0]['derniereFermeture'];
+        $this->assertSame(6500, $f['total']);
+        $this->assertEquals(['2000' => 3, '100' => 5], $f['detail']);
+        $this->assertSame($c['id'], $f['caisseId']);
     }
 }
