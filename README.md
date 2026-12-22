@@ -16,6 +16,16 @@ Symfony 7.4 LTS, PHP 8.4, PostgreSQL (schéma `caisse`, à côté de l'annuaire 
 - Comptage : combien de chaque billet ou pièce (`{"2000": 3, "50": 12}`, clés en centimes). Le serveur recalcule le total, jamais le client. Montants en centimes entiers.
 - Recettes d'une soirée = fonds de fermeture − fonds d'ouverture, sur les caisses fermées (dépenses non déduites pour l'instant).
 
+## Notes à crédit
+
+Pendant qu'une caisse est ouverte, certaines personnes consomment à crédit. Une note par personne **et par chapitre** (l'argent dû revient à la caisse du chapitre) : le solde est la somme des consommations moins les règlements non annulés, jamais stocké.
+
+- **Qui y a droit** : par défaut, les membres du chapitre de **suiveur à full patch** (adhésion en cours) **à fiche complète**. Les autres doivent être validés par l'administration (`credit_autorisation`) ; un refus l'emporte sur la règle par défaut ; une fiche incomplète n'ouvre aucun crédit, même validée. La règle est lue dans l'annuaire par deux vues de `jaxaj-membres` (`annuaire.fiche_credit`, `annuaire.membre_credit`) : la complétude est celle de l'écran des membres (un test de `jaxaj-membres` vérifie que le fragment SQL est identique).
+- **Rien ne bloque** : l'API répond `alerte` quand une consommation porte la note au-dessus du seuil de rappel (45 € par défaut, personnalisable par l'administration, par exemple 20 €), et `depassePlafond` au-dessus de 50 €. L'écran affiche une alerte à chaque ajout dans ce cas.
+- **Saisie** : boutons +1 € et +2,50 € ; règlement en espèces, en totalité ou en partie, dans une caisse ouverte (il entre dans son comptage). Une ligne se corrige par annulation (son auteur tant que la caisse est ouverte, sinon l'administration).
+- **À la fermeture** : consommé à crédit pendant la soirée, règlements encaissés, total encore dû au chapitre. Ventes de la soirée = espèces − règlements + consommé à crédit.
+- **Tableau de bord** : dû aujourd'hui, consommé et réglé sur la période, évolution de la dette fin de mois, plus grosses notes avec leur ancienneté.
+
 ## Droits (dans le jeton)
 
 | Droit | Permet |
@@ -35,7 +45,12 @@ Sans chapitre (UUID de l'organisation), le droit vaut pour tous les chapitres.
 | `/api/caisses/{id}` | lecture | avec ouverture, fermeture et recettes |
 | `/api/caisses/{id}/fermeture` | création | `{detail, commentaire?}` |
 | `/api/caisses/{id}/comptages/{ouverture\|fermeture}` | modification | correction (administration) |
-| `/api/tableau-de-bord` | lecture | `?du=&au=` (année en cours par défaut) : global, par chapitre, par mois (administration) |
+| `/api/tableau-de-bord` | lecture | `?du=&au=` (année en cours par défaut) : global, par chapitre, par mois, notes (administration) |
+| `/api/notes` | lecture | `?chapitre=&q=` : les personnes (règle par défaut, validées, avec une note) ou la recherche, avec solde et statut |
+| `/api/notes/personnes/{id}` | lecture | `?chapitre=` : solde, statut, lignes |
+| `/api/notes/consommation`, `/api/notes/reglement` | création | `{caisse, personne, montant}` en centimes ; règlement `{…, tout: true}` |
+| `/api/notes/lignes/{id}` | suppression | annule une ligne |
+| `/api/notes/demande`, `/api/notes/autorisations` | création, lecture, modification | demande de validation ; décisions et seuils (administration) |
 
 ## Développement
 

@@ -59,6 +59,11 @@ final class CaissesController extends AbstractController
             $dernier = $this->base->fetchOne('select co.detail from caisse.comptage co join caisse.caisse k on k.id = co.caisse_id
                 where k.chapitre_id = :c order by co.fait_le desc, k.id desc limit 1', ['c' => $c['id']]);
             $c['dernierDetail'] = $dernier === false ? null : (json_decode($dernier, true) ?: new \stdClass());
+            // Ce que les notes pèsent dans ce chapitre : le total dû et le nombre de personnes qui doivent quelque chose.
+            $c['notesEnCours'] = array_map('intval', $this->base->fetchAssociative(
+                "select coalesce(sum(solde), 0) as total, count(*) as personnes from (
+                   select sum(case type when 'consommation' then montant else -montant end) as solde from caisse.note_ligne
+                   where chapitre_id = :c and annulee_le is null group by personne_id having sum(case type when 'consommation' then montant else -montant end) > 0) d", ['c' => $c['id']]));
             $c['peutOuvrirSpeciale'] = $this->moi()->peut('admin', $c['id']);
         }
         unset($c);
@@ -231,7 +236,17 @@ final class CaissesController extends AbstractController
             $par[$l['caisse_id']][$l['moment']] = ['total' => (int) $l['total'], 'detail' => json_decode($l['detail'], true) ?: new \stdClass(),
                 'par' => $l['par'], 'le' => $l['le'], 'commentaire' => $l['commentaire']];
         }
+        $credit = [];
+        foreach ($this->base->fetchAllAssociative(
+            "select caisse_id, coalesce(sum(montant) filter (where type = 'consommation'), 0) as conso, coalesce(sum(montant) filter (where type = 'reglement'), 0) as regl
+             from caisse.note_ligne where annulee_le is null and caisse_id = any(:ids::uuid[]) group by caisse_id",
+            ['ids' => '{'.implode(',', array_column($caisses, 'id')).'}']) as $l) {
+            $credit[$l['caisse_id']] = $l;
+        }
         foreach ($caisses as &$c) {
+            // Les notes de la soirée : consommé à crédit (pas dans la caisse) et règlements de notes (déjà dans la caisse, en espèces).
+            $c['consommeCredit'] = (int) ($credit[$c['id']]['conso'] ?? 0);
+            $c['reglements'] = (int) ($credit[$c['id']]['regl'] ?? 0);
             $c['ouverture'] = $par[$c['id']]['ouverture'] ?? null;
             $c['fermeture'] = $par[$c['id']]['fermeture'] ?? null;
             // Ce que la soirée a rapporté en espèces : fonds de fermeture moins fonds d'ouverture.

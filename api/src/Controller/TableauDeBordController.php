@@ -72,7 +72,98 @@ final class TableauDeBordController extends AbstractController
         }
         unset($m);
 
-        return $this->json(['du' => $du, 'au' => $au, 'global' => $global, 'chapitres' => $chapitres, 'parMois' => $mois]);
+        return $this->json(['du' => $du, 'au' => $au, 'global' => $global, 'chapitres' => $chapitres, 'parMois' => $mois,
+            'notes' => $this->notes(array_column($chapitres, 'id'), $du, $au)]);
+    }
+
+    /**
+     * Les notes à crédit : ce qui est dû aujourd'hui (total, par chapitre), ce qui a été consommé et réglé sur la période,
+     * l'évolution de la dette fin de mois après fin de mois, et les plus gros débiteurs avec l'ancienneté de leur dette.
+     *
+     * @param list<string> $chapitres
+     */
+    private function notes(array $chapitres, string $du, string $au): array
+    {
+        $evenements = $this->base->fetchAllAssociative(
+            "select chapitre_id as c, personne_id as p, type, montant, to_char(fait_le at time zone 'Europe/Paris', 'YYYY-MM-DD') as jour
+             from caisse.note_ligne where annulee_le is null and chapitre_id = any(:ids::uuid[]) order by fait_le, id", ['ids' => '{'.implode(',', $chapitres).'}']);
+        $solde = [];      // [chapitre][personne] => solde
+        $depuis = [];     // [chapitre][personne] => jour où la dette en cours a commencé
+        $dette = array_fill_keys($chapitres, 0);
+        $fin = [];        // [chapitre][mois] => dette à la fin du mois
+        $periode = array_fill_keys($chapitres, ['consomme' => 0, 'regle' => 0]);
+        foreach ($evenements as $e) {
+            [$c, $p] = [$e['c'], $e['p']];
+            $avant = $solde[$c][$p] ?? 0;
+            $apres = $avant + ($e['type'] === 'consommation' ? 1 : -1) * (int) $e['montant'];
+            $solde[$c][$p] = $apres;
+            $dette[$c] += max(0, $apres) - max(0, $avant);
+            if ($avant <= 0 && $apres > 0) {
+                $depuis[$c][$p] = $e['jour'];
+            }
+            $fin[$c][substr($e['jour'], 0, 7)] = $dette[$c];
+            if ($e['jour'] >= $du && $e['jour'] <= $au) {
+                $periode[$c][$e['type'] === 'consommation' ? 'consomme' : 'regle'] += (int) $e['montant'];
+            }
+        }
+        // L'évolution : un point par mois et par chapitre, la dette d'un mois sans mouvement étant celle du mois d'avant.
+        $parMois = [];
+        $mois = [];
+        for ($t = strtotime(substr($du, 0, 7).'-01'); $t <= strtotime(substr($au, 0, 7).'-01'); $t = strtotime('+1 month', $t)) {
+            $mois[] = date('Y-m', $t);
+        }
+        foreach ($chapitres as $c) {
+            $connu = $fin[$c] ?? [];
+            ksort($connu);
+            $courant = 0;
+            foreach ($connu as $m => $v) {
+                if ($m < ($mois[0] ?? '')) {
+                    $courant = $v;
+                }
+            }
+            foreach ($mois as $m) {
+                $courant = $connu[$m] ?? $courant;
+                $parMois[] = ['mois' => $m, 'chapitre' => $c, 'solde' => $courant];
+            }
+        }
+        $debiteurs = [];
+        foreach ($solde as $c => $personnes) {
+            foreach ($personnes as $p => $s) {
+                if ($s > 0) {
+                    $debiteurs[] = ['chapitre' => $c, 'personne' => $p, 'solde' => $s, 'depuis' => $depuis[$c][$p] ?? null];
+                }
+            }
+        }
+        usort($debiteurs, fn ($a, $b) => $b['solde'] <=> $a['solde']);
+        $nombre = array_fill_keys($chapitres, 0);
+        foreach ($debiteurs as $d) {
+            $nombre[$d['chapitre']]++;
+        }
+        $top = array_slice($debiteurs, 0, 10);
+        if ($top) {
+            $noms = [];
+            foreach ($this->base->fetchAllAssociative('select personne_id, nom, prenom, surnom from annuaire.fiche_credit where personne_id = any(:ids::uuid[])',
+                ['ids' => '{'.implode(',', array_column($top, 'personne')).'}']) as $n) {
+                $noms[$n['personne_id']] = $n;
+            }
+            $noms_chapitres = array_column($this->base->fetchAllAssociative('select id, nom from annuaire.organisation where id = any(:ids::uuid[])', ['ids' => '{'.implode(',', $chapitres).'}']), 'nom', 'id');
+            $aujourdhui = new \DateTimeImmutable('today');
+            foreach ($top as &$d) {
+                $n = $noms[$d['personne']] ?? ['nom' => '?', 'prenom' => null, 'surnom' => null];
+                $d += ['nom' => $n['nom'], 'prenom' => $n['prenom'], 'surnom' => $n['surnom'], 'chapitreNom' => $noms_chapitres[$d['chapitre']] ?? ''];
+                $d['jours'] = $d['depuis'] ? (int) $aujourdhui->diff(new \DateTimeImmutable($d['depuis']))->days : null;
+            }
+            unset($d);
+        }
+        $parChapitre = [];
+        foreach ($chapitres as $c) {
+            $parChapitre[$c] = ['enCours' => $dette[$c], 'debiteurs' => $nombre[$c]] + $periode[$c];
+        }
+
+        return [
+            'global' => ['enCours' => array_sum($dette), 'debiteurs' => array_sum($nombre), 'consomme' => array_sum(array_column($periode, 'consomme')), 'regle' => array_sum(array_column($periode, 'regle'))],
+            'chapitres' => $parChapitre, 'parMois' => $parMois, 'mauvaisPayeurs' => $top,
+        ];
     }
 
     private function jour(mixed $v): ?string
