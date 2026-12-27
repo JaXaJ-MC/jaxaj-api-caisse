@@ -33,6 +33,7 @@ Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'�
 - Dans une même transaction de test, `now()` est identique : l'ordre « dernier comptage » se départage par `fait_le desc, id desc`.
 - Verrou consultatif (`pg_advisory_xact_lock`) autour de l'ajout d'une ligne de note, pour que deux règlements simultanés ne dépassent pas la note.
 - Déploiement : si la caisse lit une nouvelle vue de `jaxaj-api-membres`, déployer membres, puis relancer l'étape 50 du serveur (droits), puis la caisse, puis l'interface (API avant interface).
+- **Les tests et le développement local tournent en superutilisateur** : ils ne détectent pas un droit PostgreSQL manquant au rôle `caisse`. Une vue de membres qui appelle une fonction SQL (ex. `adhesion.tarif_applicable`) la fait exécuter avec les droits de la caisse : toute table que la fonction lit doit être accordée à `caisse` dans l'étape 50 (incident du 27/12/2026 : « permission denied for schema adhesion » sur `/api/notes`). Après tout changement des vues lues, vérifier en production avec `sudo -u postgres psql jaxaj` puis `set role caisse;` et un `select` complet sur la vue (pas un simple `count(*)`, qui n'évalue pas les colonnes).
 - Les droits sont dans le jeton : après un changement, se reconnecter.
 
 ## Local
