@@ -26,13 +26,13 @@ Quatre écrans, chacun à son adresse. L'état de la caisse vient du serveur, pa
 
 1. `/caisse/{chapitre}` — accueil : dernière fermeture (ce qu'on doit retrouver en caisse), notes en cours (total et nombre de personnes), bouton « Ouvrir la caisse » ou « Reprendre la soirée ». Après une fermeture, il affiche le résultat de la soirée. L'administration y trouve le tableau de bord et les caisses supplémentaires.
 2. `/caisse/{chapitre}/ouverture` — comptage du fonds de caisse. Il part des billets et pièces de la dernière fermeture et affiche l'écart en direct. De 50 € à 10 centimes par défaut ; les 200 €, 100 € et pièces de 5, 2 et 1 centime s'ajoutent à la demande, et sont proposés d'emblée s'il y en avait au dernier comptage.
-3. `/caisse/{chapitre}/soiree` — l'écran de la soirée : les notes du chapitre, avec sur chaque ligne **+1 €**, **+2,50 €** et **Payer** (en totalité ou en partie). Rouge au-dessus du seuil de rappel de la personne, jaune à partir de 80 % de ce seuil. Un bouton « Clôturer », avec confirmation, mène au comptage de fin.
+3. `/caisse/{chapitre}/soiree` — l'écran de la soirée : les notes du chapitre, avec sur chaque ligne **+2,50 €**, **+5 €** et **Payer** (en totalité ou en partie). Rouge au-dessus du seuil de rappel de la personne, jaune à partir de 80 % de ce seuil. Un bouton « Clôturer », avec confirmation, mène au comptage de fin.
 4. `/caisse/{chapitre}/cloture` — comptage de fin, parti du fonds d'ouverture (on ajuste avec + et −), avec le poids des notes ; une confirmation est demandée si la soirée n'a rien rapporté. Puis retour à l'écran 1.
 
 ```mermaid
 flowchart TD
     A["Accueil du chapitre<br>/caisse/chapitre"] -->|aucune caisse ouverte| B["Ouverture<br>comptage du fonds de caisse"]
-    B -->|caisse ouverte| C["Soirée<br>notes : +1 €, +2,50 €, Payer"]
+    B -->|caisse ouverte| C["Soirée<br>notes : +2,50 €, +5 €, Payer"]
     A -->|caisse déjà ouverte : Reprendre| C
     C -->|Clôturer, après confirmation| D["Clôture<br>comptage de fin"]
     D -->|caisse fermée| A

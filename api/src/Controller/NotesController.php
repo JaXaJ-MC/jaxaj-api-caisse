@@ -16,7 +16,7 @@ use Symfony\Component\Uid\Uuid;
  * Notes à crédit : consommer pendant qu'une caisse est ouverte, régler en espèces dans une caisse ouverte.
  *   GET    /api/notes?chapitre=&q=                  les personnes (règle par défaut, validées, avec une note) ou la recherche, avec leur solde
  *   GET    /api/notes/personnes/{id}?chapitre=      une personne : solde, statut, lignes
- *   POST   /api/notes/consommation                  { caisse, personne, montant } en centimes (+1 € = 100, +2,50 € = 250)
+ *   POST   /api/notes/consommation                  { caisse, personne, montant } en centimes (+2,50 € = 250, +5 € = 500)
  *   POST   /api/notes/reglement                     { caisse, personne, montant } ou { caisse, personne, tout: true }
  *   DELETE /api/notes/lignes/{id}                   annule une ligne (son auteur tant que la caisse est ouverte, ou l'administration)
  *   POST   /api/notes/demande                       { chapitre, personne } : demande à l'administration de valider le crédit
