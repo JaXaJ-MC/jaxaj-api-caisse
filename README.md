@@ -51,6 +51,10 @@ Pendant qu'une caisse est ouverte, certaines personnes consomment à crédit. Un
 - Une ligne saisie par erreur s'annule (son auteur tant que la caisse est ouverte, sinon l'administration).
 - **À la fermeture** : consommé à crédit pendant la soirée (pas dans la caisse), règlements encaissés (dans la caisse), total encore dû au chapitre. Ventes de la soirée = espèces − règlements + consommé à crédit.
 
+### Sur la fiche d'une personne
+
+La fiche (dans `jaxaj-web-gestion`) affiche aux administrateurs de la caisse, pour chaque chapitre administré, le crédit de la personne, sa note en cours et ses réglages (autoriser, refuser, règle par défaut, seuil de rappel), et reprend son activité dans la caisse dans sa traçabilité.
+
 ### Tableau de bord (administration)
 
 `/caisse/tableau-de-bord`, par année : recettes, moyenne et meilleure soirée, caisses encore ouvertes, au total et par chapitre, et par mois. Côté notes : dû aujourd'hui, consommé et réglé sur la période, évolution de la dette fin de mois, plus grosses notes avec leur ancienneté.
@@ -88,6 +92,7 @@ Toutes les routes sont sous `/api` et demandent un jeton. En production : `https
 | `/api/notes/consommation`, `/api/notes/reglement` | création | `{caisse, personne, montant}` en centimes ; règlement `{…, tout: true}` |
 | `/api/notes/lignes/{id}` | suppression | annule une ligne |
 | `/api/notes/demande`, `/api/notes/autorisations` | création, lecture, modification | demande de validation ; décisions et seuils (administration) |
+| `/api/personnes/{id}/activite` | lecture | `?limite=20` (sans limite : tout) : ce que la personne a fait dans la caisse (ouvertures, fermetures, notes ajoutées, règlements) et ce qui la concerne (notes, décisions de crédit), du plus récent au plus ancien ; administration, limité aux chapitres qu'on administre. Sert à la traçabilité de la fiche |
 | `/api/tableau-de-bord` | lecture | `?du=&au=` (année en cours par défaut), administration |
 
 ## Développement

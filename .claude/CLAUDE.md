@@ -24,6 +24,7 @@ Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'�
 - Schéma SQL `caisse` : `coupure` (référence), `caisse` (une ligne par ouverture, `fermee_le` vide tant qu'elle est ouverte), `comptage` (un à l'ouverture, un à la fermeture, `detail` jsonb `{"2000": 3}`, `total` recalculé par le serveur), `credit_autorisation` (décision `defaut|demande|autorise|refuse`, `seuil_rappel`), `note_ligne` (`consommation|reglement`, `annulee_le`).
 - Les chapitres sont `annuaire.organisation` où `genre = 'association_jaxaj'`. L'éligibilité au crédit se lit dans les vues `annuaire.membre_credit` et `annuaire.fiche_credit` de `jaxaj-api-membres` (le rôle PostgreSQL `caisse` n'a pas accès aux tables personnelles).
 - `Security/Utilisateur` reconstruit l'utilisateur depuis le JWT (`chapitres($role)` : null = tous, liste sinon ; `admin` emporte `tenir`). `Service/Comptage` valide et totalise ; `Service/Notes` calcule soldes et statuts.
+- `ActiviteController` : flux d'événements d'une personne pour sa fiche (`par` : ce qu'elle a fait, `sur` : ce qui la concerne), lu dans `comptage`, `note_ligne` et `credit_autorisation` ; les noms viennent de `annuaire.fiche_credit`. Dans un test, tous les `now()` sont identiques : ne pas tester l'ordre des événements d'un même instant.
 - Ordre des clés de `detail` : jsonb les réordonne, ne pas s'y fier dans les tests (`assertEquals`).
 
 ## Pièges
