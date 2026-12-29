@@ -37,9 +37,13 @@ Application « caisse » de l'outil de gestion JaXaJ MC. API Symfony seule ; l'�
 - **Les tests et le développement local tournent en superutilisateur** : ils ne détectent pas un droit PostgreSQL manquant au rôle `caisse`. Une vue de membres qui appelle une fonction SQL (ex. `adhesion.tarif_applicable`) la fait exécuter avec les droits de la caisse : toute table que la fonction lit doit être accordée à `caisse` dans l'étape 50 (incident du 27/12/2026 : « permission denied for schema adhesion » sur `/api/notes`). Après tout changement des vues lues, vérifier en production avec `sudo -u postgres psql jaxaj` puis `set role caisse;` et un `select` complet sur la vue (pas un simple `count(*)`, qui n'évalue pas les colonnes).
 - Les droits sont dans le jeton : après un changement, se reconnecter.
 
+## Tablette et purge
+
+La caisse se tient sur une tablette (voir le README de `jaxaj-web-gestion`, section « Tablette de caisse »). Un test en production se retire avec un script SQL à essai à blanc (`\if :valider`), lancé par l'utilisateur : supprimer les lignes de notes (`note_ligne`) puis les caisses du chapitre (les comptages partent en cascade), sans toucher à `credit_autorisation` ; ne jamais le relancer après une vraie soirée du chapitre (il viserait aussi ces données : filtrer alors sur la soirée de test).
+
 ## Local
 
-Base `jaxaj_dev` (Postgres.app, port 54329, rôle `test`, binaires `/Applications/Postgres.app/Contents/Versions/15/bin`). Appliquer `sql/01_schema.sql` + `02_reference.sql` (ou les migrations) puis `cd api && APP_ENV=dev php -S 127.0.0.1:8003 -t public` avec `.env.local` : `DATABASE_URL="postgresql://test@127.0.0.1:54329/jaxaj_dev?serverVersion=15&charset=utf8"`. Le proxy Vite de `jaxaj-web-gestion` relaie `/caisse/api` vers 8003. Compte de test : `essai@jaxaj.local` (droit `caisse:admin` posé dans `compte.attribution`). Personnes de test (préfixe « Test ») et caisse d'hier ajoutées à la main dans `jaxaj_dev`.
+Base `jaxaj_dev` (Postgres.app, port 5432, rôle `test`, binaires `/Applications/Postgres.app/Contents/Versions/15/bin`). Appliquer `sql/01_schema.sql` + `02_reference.sql` (ou les migrations) puis `cd api && APP_ENV=dev php -S 127.0.0.1:8003 -t public` avec `.env.local` : `DATABASE_URL="postgresql://test@127.0.0.1:5432/jaxaj_dev?serverVersion=15&charset=utf8"`. Le proxy Vite de `jaxaj-web-gestion` relaie `/caisse/api` vers 8003. Compte de test : `essai@jaxaj.local` (droit `caisse:admin` posé dans `compte.attribution`). Personnes de test (préfixe « Test ») et caisse d'hier ajoutées à la main dans `jaxaj_dev`.
 
 ## Travail avec l'utilisateur
 

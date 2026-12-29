@@ -22,7 +22,7 @@ Cette application est l'une de celles de l'outil de gestion JaXaJ MC (comptes, m
 
 ## Utilisation
 
-Quatre écrans, chacun à son adresse. L'état de la caisse vient du serveur, pas du chemin suivi : après un rechargement du téléphone, on reprend là où l'on en est.
+Quatre écrans, chacun à son adresse. L'état de la caisse vient du serveur, pas du chemin suivi : après un rechargement du téléphone ou de la tablette, on reprend là où l'on en est.
 
 1. `/caisse/{chapitre}` — accueil : dernière fermeture (ce qu'on doit retrouver en caisse), notes en cours (total et nombre de personnes), bouton « Ouvrir la caisse » ou « Reprendre la soirée ». Après une fermeture, il affiche le résultat de la soirée. L'administration y trouve le tableau de bord et les caisses supplémentaires.
 2. `/caisse/{chapitre}/ouverture` — comptage du fonds de caisse. Il part des billets et pièces de la dernière fermeture et affiche l'écart en direct. De 50 € à 10 centimes par défaut ; les 200 €, 100 € et pièces de 5, 2 et 1 centime s'ajoutent à la demande, et sont proposés d'emblée s'il y en avait au dernier comptage.
