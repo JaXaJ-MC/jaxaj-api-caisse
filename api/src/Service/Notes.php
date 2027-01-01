@@ -34,7 +34,8 @@ final class Notes
 
     /**
      * Les personnes d'un chapitre : sans recherche, celles de la règle par défaut, les validées et celles qui ont une note ;
-     * avec une recherche (nom, prénom, surnom), n'importe quelle fiche de personne.
+     * avec une recherche (nom, prénom, surnom), n'importe quelle fiche de personne. Toujours par ordre alphabétique du nom affiché (surnom, sinon
+     * « prénom nom ») : un tri par montant faisait sauter les lignes à chaque saisie.
      *
      * @return list<array<string, mixed>>
      */
@@ -65,7 +66,7 @@ final class Notes
              from annuaire.fiche_credit f
              left join caisse.credit_autorisation a on a.personne_id = f.personne_id and a.chapitre_id = :c
              where $filtre
-             order by solde desc, f.nom, f.prenom limit 300", $params);
+             order by annuaire.normaliser(coalesce(nullif(trim(f.surnom), ''), concat_ws(' ', f.prenom, f.nom))), f.personne_id limit 300", $params);
 
         return array_map($this->enrichir(...), $lignes);
     }

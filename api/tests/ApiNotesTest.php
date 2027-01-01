@@ -233,9 +233,11 @@ class ApiNotesTest extends WebTestCase
         $this->assertSame(409, $this->appel('POST', '/api/notes/consommation', $h, ['caisse' => $caisse, 'personne' => $p, 'montant' => 100])[0], 'plus de note sur une caisse fermée');
         [, $detail] = $this->appel('GET', '/api/notes/personnes/'.$p.'?chapitre='.$bearn, $h);
         $this->assertSame(250, $detail['solde'], 'la note survit à la caisse');
-        $this->assertFalse($detail['lignes'][0]['annulable'], 'caisse fermée : l\'administration seulement');
-        $this->assertSame(403, $this->appel('DELETE', '/api/notes/lignes/'.$detail['lignes'][0]['id'], $h)[0]);
-        $this->assertSame(200, $this->appel('DELETE', '/api/notes/lignes/'.$detail['lignes'][0]['id'], $this->jeton(['caisse:admin']))[0]);
+        // Dans un test, tous les now() sont identiques : on prend la ligne non annulée, pas la « première ».
+        $vivante = array_values(array_filter($detail['lignes'], fn ($l) => !$l['annulee']))[0];
+        $this->assertFalse($vivante['annulable'], 'caisse fermée : l\'administration seulement');
+        $this->assertSame(403, $this->appel('DELETE', '/api/notes/lignes/'.$vivante['id'], $h)[0]);
+        $this->assertSame(200, $this->appel('DELETE', '/api/notes/lignes/'.$vivante['id'], $this->jeton(['caisse:admin']))[0]);
 
         // La note se règle dans la caisse ouverte du lendemain.
         $this->appel('POST', '/api/notes/consommation', $this->jeton(['caisse:admin']), ['caisse' => $this->ouvrirAutre($bearn), 'personne' => $p, 'montant' => 400]);
