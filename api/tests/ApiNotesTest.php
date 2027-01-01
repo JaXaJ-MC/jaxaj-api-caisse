@@ -174,6 +174,36 @@ class ApiNotesTest extends WebTestCase
         $this->assertSame('refuse', $this->appel('POST', '/api/notes/consommation', $h, ['caisse' => $caisse, 'personne' => $full, 'montant' => 100])[1]['statut']);
     }
 
+    public function testDerogationPourUneSeuleCaisse(): void
+    {
+        [$bearn, $caisse, $h] = $this->soiree();
+        $incomplet = $this->personne('Incomplet', 'full_patch', $bearn, false);
+        $full = $this->personne('Fullpatch', 'full_patch', $bearn);
+        $admin = $this->jeton(['caisse:admin:'.$bearn], 'admin@example.org');
+        $corps = ['chapitre' => $bearn, 'personne' => $incomplet, 'decision' => 'defaut'];
+
+        $this->assertSame(403, $this->appel('PUT', '/api/notes/autorisations', $h, $corps + ['derogation' => true])[0], 'réservée à l\'administration');
+        [$code, $r] = $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true]);
+        $this->assertSame(200, $code);
+        $this->assertSame('autorise', $r['statut']);
+        $this->assertTrue($r['derogation']);
+        $this->assertSame(201, $this->appel('POST', '/api/notes/consommation', $h, ['caisse' => $caisse, 'personne' => $incomplet, 'montant' => 250])[0]);
+        $this->assertContains($incomplet, array_column($this->appel('GET', '/api/notes?chapitre='.$bearn, $h)[1]['personnes'], 'id'));
+
+        // Modifier le seuil sans dire « derogation » la laisse en place ; elle ne lève pas un refus.
+        $this->assertTrue($this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['seuilRappel' => 2000])[1]['derogation']);
+        $this->appel('PUT', '/api/notes/autorisations', $admin, ['chapitre' => $bearn, 'personne' => $full, 'decision' => 'refuse', 'derogation' => true]);
+        $this->assertSame('refuse', $this->appel('GET', '/api/notes/personnes/'.$full.'?chapitre='.$bearn, $h)[1]['statut']);
+
+        // Retirée, ou la caisse fermée : la fiche incomplète redevient bloquante.
+        $r = $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => false])[1];
+        $this->assertSame('fiche_incomplete', $r['statut']);
+        $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true]);
+        $this->base()->executeStatement('update caisse.caisse set fermee_le = now() where id = :i', ['i' => $caisse]);
+        $this->assertSame('fiche_incomplete', $this->appel('GET', '/api/notes/personnes/'.$incomplet.'?chapitre='.$bearn, $h)[1]['statut']);
+        $this->assertSame(422, $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true])[0], 'aucune caisse ouverte');
+    }
+
     public function testCaisseFermeeAutreChapitreEtAnnulation(): void
     {
         [$bearn, $caisse, $h] = $this->soiree();

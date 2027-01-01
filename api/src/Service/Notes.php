@@ -9,7 +9,9 @@ use Doctrine\DBAL\Connection;
  *
  * Règle par défaut (lue dans l'annuaire, vues annuaire.membre_credit et annuaire.fiche_credit) : un membre du chapitre
  * de suiveur à full patch, à fiche complète. Les autres doivent être validés par l'administration (credit_autorisation) ;
- * une personne refusée ne l'est jamais, une fiche incomplète n'ouvre aucun crédit, même validée.
+ * une personne refusée ne l'est jamais, une fiche incomplète n'ouvre aucun crédit, même validée. Seule exception : la dérogation
+ * de l'administration, qui vaut pour une seule ouverture de caisse (tant que cette caisse est ouverte) et prévaut alors sur la règle et sur la fiche
+ * incomplète ; elle ne lève pas un refus.
  */
 final class Notes
 {
@@ -41,6 +43,7 @@ final class Notes
         $params = ['c' => $chapitre];
         $filtre = "(exists (select 1 from annuaire.membre_credit m where m.personne_id = f.personne_id and m.chapitre_id = :c)
                     or exists (select 1 from caisse.credit_autorisation a where a.personne_id = f.personne_id and a.chapitre_id = :c and a.decision <> 'defaut')
+                    or exists (select 1 from caisse.credit_autorisation a join caisse.caisse k on k.id = a.derogation_caisse_id and k.fermee_le is null where a.personne_id = f.personne_id and a.chapitre_id = :c)
                     or exists (select 1 from caisse.note_ligne l where l.personne_id = f.personne_id and l.chapitre_id = :c and l.annulee_le is null))";
         if ($personne !== null) {
             $filtre = 'f.personne_id = :pers';
@@ -56,6 +59,7 @@ final class Notes
             "select f.personne_id as id, f.nom, f.prenom, f.surnom, f.complete, f.manquants,
                     (select m.categorie from annuaire.membre_credit m where m.personne_id = f.personne_id and m.chapitre_id = :c limit 1) as categorie,
                     a.decision, a.seuil_rappel as \"seuilRappel\",
+                    exists (select 1 from caisse.caisse k where k.id = a.derogation_caisse_id and k.fermee_le is null) as derogation,
                     (select ".self::SOLDE." from caisse.note_ligne l where l.personne_id = f.personne_id and l.chapitre_id = :c and l.annulee_le is null) as solde
              from annuaire.fiche_credit f
              left join caisse.credit_autorisation a on a.personne_id = f.personne_id and a.chapitre_id = :c
@@ -75,15 +79,16 @@ final class Notes
     {
         $l['solde'] = (int) $l['solde'];
         $l['complete'] = (bool) $l['complete'];
+        $l['derogation'] = (bool) $l['derogation'];
         $l['manquants'] = json_decode($l['manquants'], true) ?: [];
         $l['seuilRappel'] = $l['seuilRappel'] === null ? null : (int) $l['seuilRappel'];
         $l['seuil'] = $l['seuilRappel'] ?? self::SEUIL_DEFAUT;
         $decision = $l['decision'] ?? 'defaut';
         $regle = $decision === 'autorise' || ($l['categorie'] !== null && $decision !== 'refuse');
         $l['statut'] = $decision === 'refuse' ? 'refuse'
-            : (!$regle ? ($decision === 'demande' ? 'demande' : 'a_valider') : (!$l['complete'] ? 'fiche_incomplete' : 'autorise'));
+            : ($l['derogation'] ? 'autorise' : (!$regle ? ($decision === 'demande' ? 'demande' : 'a_valider') : (!$l['complete'] ? 'fiche_incomplete' : 'autorise')));
         $l['parDefaut'] = $l['categorie'] !== null && $decision !== 'autorise';
-        unset($l['decision']);
+        $l['decision'] = $decision;
 
         return $l;
     }
