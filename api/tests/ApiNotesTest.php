@@ -201,7 +201,15 @@ class ApiNotesTest extends WebTestCase
         $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true]);
         $this->base()->executeStatement('update caisse.caisse set fermee_le = now() where id = :i', ['i' => $caisse]);
         $this->assertSame('fiche_incomplete', $this->appel('GET', '/api/notes/personnes/'.$incomplet.'?chapitre='.$bearn, $h)[1]['statut']);
-        $this->assertSame(422, $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true])[0], 'aucune caisse ouverte');
+        // Sans caisse ouverte, elle attend la prochaine ouverture, à laquelle elle s'attache, puis tombe avec elle.
+        [$code, $r] = $this->appel('PUT', '/api/notes/autorisations', $admin, $corps + ['derogation' => true]);
+        $this->assertSame(200, $code);
+        $this->assertSame(['fiche_incomplete', false, true], [$r['statut'], $r['derogation'], $r['derogationAttente']]);
+        [, $nouvelle] = $this->appel('POST', '/api/caisses', $h, ['chapitre' => $bearn, 'detail' => ['2000' => 5]]);
+        [, $r] = $this->appel('GET', '/api/notes/personnes/'.$incomplet.'?chapitre='.$bearn, $h);
+        $this->assertSame(['autorise', true, false], [$r['statut'], $r['derogation'], $r['derogationAttente']]);
+        $this->appel('POST', '/api/caisses/'.$nouvelle['id'].'/fermeture', $h, ['detail' => ['2000' => 5]]);
+        $this->assertSame('fiche_incomplete', $this->appel('GET', '/api/notes/personnes/'.$incomplet.'?chapitre='.$bearn, $h)[1]['statut']);
     }
 
     public function testCaisseFermeeAutreChapitreEtAnnulation(): void

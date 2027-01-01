@@ -136,6 +136,9 @@ final class CaissesController extends AbstractController
                 'id' => $id, 'chapitre_id' => $chapitre, 'nom' => $speciale ? mb_substr($nom, 0, 60) : 'Caisse', 'speciale' => $speciale,
                 'libelle' => $this->texte($d['libelle'] ?? null, 120),
             ], ['speciale' => \Doctrine\DBAL\ParameterType::BOOLEAN]);
+            if (!$speciale) {  // les dérogations de crédit accordées d'avance valent pour cette ouverture
+                $this->base->executeStatement('update caisse.credit_autorisation set derogation_caisse_id = :i, derogation_en_attente = false where chapitre_id = :c and derogation_en_attente', ['i' => $id, 'c' => $chapitre]);
+            }
             $this->enregistrer($id, 'ouverture', $comptage, $this->texte($d['commentaire'] ?? null, 500));
             $this->base->commit();
         } catch (UniqueConstraintViolationException) {

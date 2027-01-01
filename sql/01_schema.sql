@@ -65,6 +65,7 @@ create table caisse.credit_autorisation (
   decide_par   text,
   decide_le    timestamptz,
   derogation_caisse_id uuid references caisse.caisse (id) on delete set null,  -- crédit ouvert exceptionnellement, même sur fiche incomplète, tant que cette caisse est ouverte
+  derogation_en_attente boolean not null default false,  -- accordée sans caisse ouverte : s'attache à la prochaine ouverture
   cree_le      timestamptz not null default now(),
   unique (chapitre_id, personne_id)
 );

@@ -22,7 +22,8 @@ use Symfony\Component\Uid\Uuid;
  *   POST   /api/notes/demande                       { chapitre, personne } : demande à l'administration de valider le crédit
  *   GET    /api/notes/autorisations?chapitre=       (administration) les personnes validées, refusées ou en attente
  *   PUT    /api/notes/autorisations                 (administration) { chapitre, personne, decision: defaut|autorise|refuse, seuilRappel?, commentaire?, derogation? }
- *                                                   derogation: true = crédit ouvert pour la caisse normale ouverte du chapitre, même sur fiche incomplète (tombe à sa fermeture) ; false = la retire ; absent = inchangée
+ *                                                   derogation: true = crédit ouvert pour la caisse normale ouverte du chapitre, même sur fiche incomplète (tombe à sa fermeture) ;
+ *                                                   sans caisse ouverte, elle attend la prochaine ouverture ; false = la retire ; absent = inchangée
  * Rien ne bloque au plafond de 50 € : la réponse dit « alerte » dès que la note dépasse le seuil de rappel (45 € par défaut).
  */
 #[IsGranted(Utilisateur::TENIR)]
@@ -144,7 +145,7 @@ final class NotesController extends AbstractController
         $chapitre = $this->chapitre((string) $requete->query->get('chapitre'), 'admin');
         $lignes = $this->base->fetchAllAssociative(
             "select a.personne_id as id, a.decision, a.seuil_rappel as \"seuilRappel\", a.commentaire, a.decide_par as \"decidePar\", a.decide_le as \"decideLe\"
-             from caisse.credit_autorisation a where a.chapitre_id = :c and (a.decision <> 'defaut' or exists (select 1 from caisse.caisse k where k.id = a.derogation_caisse_id and k.fermee_le is null))
+             from caisse.credit_autorisation a where a.chapitre_id = :c and (a.decision <> 'defaut' or a.derogation_en_attente or exists (select 1 from caisse.caisse k where k.id = a.derogation_caisse_id and k.fermee_le is null))
              order by (a.decision = 'demande') desc, a.cree_le", ['c' => $chapitre]);
         foreach ($lignes as &$l) {
             $p = $this->notes->personne($chapitre, $l['id']);
@@ -170,21 +171,22 @@ final class NotesController extends AbstractController
         if ($seuil !== null && (!is_int($seuil) || $seuil < 100 || $seuil > Notes::PLAFOND)) {
             return $this->json(['detail' => 'Le seuil de rappel est un montant entre 1 € et 50 €.'], 422);
         }
-        $derogation = $this->base->fetchOne('select derogation_caisse_id from caisse.credit_autorisation where chapitre_id = :c and personne_id = :p', ['c' => $chapitre, 'p' => $personne]) ?: null;
+        $actuelle = $this->base->fetchAssociative('select derogation_caisse_id, derogation_en_attente from caisse.credit_autorisation where chapitre_id = :c and personne_id = :p', ['c' => $chapitre, 'p' => $personne]);
+        $derogation = $actuelle['derogation_caisse_id'] ?? null;
+        $attente = (bool) ($actuelle['derogation_en_attente'] ?? false);
         if (array_key_exists('derogation', $d)) {
-            $derogation = null;
+            [$derogation, $attente] = [null, false];
             if ($d['derogation'] === true) {
                 $derogation = $this->base->fetchOne('select id from caisse.caisse where chapitre_id = :c and fermee_le is null and not speciale', ['c' => $chapitre]) ?: null;
-                if ($derogation === null) {
-                    return $this->json(['detail' => "Aucune caisse ouverte : la dérogation vaut pour la caisse ouverte, ouvrez d'abord la caisse."], 422);
-                }
+                $attente = $derogation === null;  // pas de caisse ouverte : elle attend la prochaine
             }
         }
         $commentaire = is_string($d['commentaire'] ?? null) && trim($d['commentaire']) !== '' ? mb_substr(trim($d['commentaire']), 0, 300) : null;
         $this->base->executeStatement(
-            'insert into caisse.credit_autorisation (chapitre_id, personne_id, decision, seuil_rappel, commentaire, decide_par, decide_le, derogation_caisse_id) values (:c, :p, :d, :s, :k, :e, now(), :g)
-             on conflict (chapitre_id, personne_id) do update set decision = :d, seuil_rappel = :s, commentaire = :k, decide_par = :e, decide_le = now(), derogation_caisse_id = :g',
-            ['c' => $chapitre, 'p' => $personne, 'd' => $decision, 's' => $seuil, 'k' => $commentaire, 'g' => $derogation, 'e' => $this->moi()->getUserIdentifier()]);
+            'insert into caisse.credit_autorisation (chapitre_id, personne_id, decision, seuil_rappel, commentaire, decide_par, decide_le, derogation_caisse_id, derogation_en_attente) values (:c, :p, :d, :s, :k, :e, now(), :g, :a)
+             on conflict (chapitre_id, personne_id) do update set decision = :d, seuil_rappel = :s, commentaire = :k, decide_par = :e, decide_le = now(), derogation_caisse_id = :g, derogation_en_attente = :a',
+            ['c' => $chapitre, 'p' => $personne, 'd' => $decision, 's' => $seuil, 'k' => $commentaire, 'g' => $derogation, 'a' => $attente, 'e' => $this->moi()->getUserIdentifier()],
+            ['a' => \Doctrine\DBAL\ParameterType::BOOLEAN]);
 
         return $this->json($this->notes->personne($chapitre, $personne));
     }
