@@ -224,6 +224,9 @@ class ApiNotesTest extends WebTestCase
         $this->assertSame(100, $detail['solde']);
         $this->assertTrue($detail['lignes'][0]['annulable']);
         $this->assertSame(['solde' => 0], $this->appel('DELETE', '/api/notes/lignes/'.$detail['lignes'][0]['id'], $h)[1], 'l\'erreur de saisie s\'annule');
+        [, $apres] = $this->appel('GET', '/api/notes/personnes/'.$p.'?chapitre='.$bearn, $h);
+        $this->assertSame([true, false], [$apres['lignes'][0]['annulee'], $apres['lignes'][0]['annulable']], 'la ligne annulée reste visible, barrée, hors du solde');
+        $this->assertSame(0, $apres['solde']);
 
         $this->appel('POST', '/api/notes/consommation', $h, ['caisse' => $caisse, 'personne' => $p, 'montant' => 250]);
         $this->assertSame(200, $this->appel('POST', '/api/caisses/'.$caisse.'/fermeture', $h, ['detail' => ['2000' => 5]])[0]);

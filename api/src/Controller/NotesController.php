@@ -15,7 +15,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Notes à crédit : consommer pendant qu'une caisse est ouverte, régler en espèces dans une caisse ouverte.
  *   GET    /api/notes?chapitre=&q=                  les personnes (règle par défaut, validées, avec une note) ou la recherche, avec leur solde
- *   GET    /api/notes/personnes/{id}?chapitre=      une personne : solde, statut, lignes
+ *   GET    /api/notes/personnes/{id}?chapitre=      une personne : solde, statut, lignes (les annulées y figurent, marquées `annulee`, hors du solde)
  *   POST   /api/notes/consommation                  { caisse, personne, montant } en centimes (+2,50 € = 250, +5 € = 500)
  *   POST   /api/notes/reglement                     { caisse, personne, montant } ou { caisse, personne, tout: true }
  *   DELETE /api/notes/lignes/{id}                   annule une ligne (son auteur tant que la caisse est ouverte, ou l'administration)
@@ -48,12 +48,14 @@ final class NotesController extends AbstractController
         $moi = $this->moi();
         $admin = $moi->peut('admin', $chapitre);
         $lignes = $this->base->fetchAllAssociative(
-            "select l.id, l.type, l.montant, l.par_email as par, l.fait_le as le, l.caisse_id as \"caisseId\", (c.fermee_le is null) as \"caisseOuverte\"
+            "select l.id, l.type, l.montant, l.par_email as par, l.fait_le as le, l.caisse_id as \"caisseId\", (c.fermee_le is null) as \"caisseOuverte\",
+                    (l.annulee_le is not null) as annulee, l.annulee_le as \"annuleeLe\", l.annulee_par as \"annuleePar\"
              from caisse.note_ligne l join caisse.caisse c on c.id = l.caisse_id
-             where l.chapitre_id = :c and l.personne_id = :p and l.annulee_le is null order by l.fait_le desc limit 60", ['c' => $chapitre, 'p' => $id]);
+             where l.chapitre_id = :c and l.personne_id = :p order by l.fait_le desc, l.id desc limit 60", ['c' => $chapitre, 'p' => $id]);
         foreach ($lignes as &$l) {
             $l['montant'] = (int) $l['montant'];
-            $l['annulable'] = $admin || ($l['par'] === $moi->getUserIdentifier() && $l['caisseOuverte']);
+            $l['annulee'] = (bool) $l['annulee'];
+            $l['annulable'] = !$l['annulee'] && ($admin || ($l['par'] === $moi->getUserIdentifier() && $l['caisseOuverte']));
             unset($l['caisseOuverte']);
         }
         unset($l);
